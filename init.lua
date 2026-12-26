@@ -741,6 +741,7 @@ require('lazy').setup({
           },
         },
         helm_ls = {},
+        nil_ls = {},
         -- conditonally include these lsps
         groovyls = (function()
           if string.find(vim.fn.hostname(), '^WIN') then
