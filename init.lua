@@ -172,6 +172,9 @@ vim.o.confirm = true
 -- config for helm-ls https://github.com/qvalentin/helm-ls.nvim/issues/20
 vim.opt.conceallevel = 2
 
+-- sets default shell for builtin terminal
+vim.opt.shell = 'bash'
+
 -- [[ Basic Keymaps ]]
 --  See `:help vim.keymap.set()`
 
@@ -496,6 +499,7 @@ require('lazy').setup({
       {
         'mason-org/mason.nvim',
         opts = {
+          PATH = 'append',
           --registries = {
           --'file:/home/patrick/code/mason-registry',
           --},
@@ -503,6 +507,10 @@ require('lazy').setup({
       },
       'mason-org/mason-lspconfig.nvim',
       'WhoIsSethDaniel/mason-tool-installer.nvim',
+      dependencies = {
+        'mason-org/mason.nvim',
+        'neovim/nvim-lspconfig',
+      },
 
       -- Useful status updates for LSP.
       { 'j-hui/fidget.nvim', opts = {} },
@@ -673,6 +681,26 @@ require('lazy').setup({
         },
       }
 
+      -- helper func for skipping Mason management for non-Mason installed tools
+      local function mason_if_missing(server_names)
+        -- some lsp names aren't the binary name and aren't easily resolvable
+        local bin_overrides = { yamlls = 'yaml-language-server' }
+
+        local mason_bin = vim.fn.stdpath 'data' .. '/mason/bin'
+        local to_install = {}
+
+        for _, server_name in pairs(server_names) do
+          local cmd = vim.lsp and vim.lsp.config and vim.lsp.config[server_name] and vim.lsp.config[server_name].cmd
+          local bin = bin_overrides[server_name] or (type(cmd) == 'table' and cmd[1]) or server_name
+          local path = vim.fn.exepath(bin)
+
+          if path == '' or vim.startswith(path, mason_bin) then
+            table.insert(to_install, server_name)
+          end
+        end
+        return to_install
+      end
+      --
       -- LSP servers and clients are able to communicate to each other what features they support.
       --  By default, Neovim doesn't support everything that is in the LSP specification.
       --  When you add blink.cmp, luasnip, etc. Neovim now has *more* capabilities.
@@ -762,7 +790,8 @@ require('lazy').setup({
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
       })
-      require('mason-tool-installer').setup { ensure_installed = ensure_installed }
+      local ensure_mason_installed = mason_if_missing(ensure_installed)
+      require('mason-tool-installer').setup { ensure_installed = ensure_mason_installed }
 
       require('mason-lspconfig').setup {
         ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
